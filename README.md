@@ -25,6 +25,7 @@ Every day there is one target card: a 5x5 picture in up to four inks. You get th
 - A daily post made by the scheduler, with one pinned results comment.
 - Optional "Comment my result" (posted as the player, as a reply to the pinned comment) and optional "Wear as flair" for earned titles (Apprentice, Inker, Stampsmith, Master Stamper).
 - Streaks and day statistics in Redis.
+- The Open desk: during the week players make a card for next Sunday from that Sunday's stamps (presses only, no text) and vote; the top card becomes Sunday's puzzle, credited to its maker. With no votes, Sunday uses the regular daily card.
 - Devvit Journeys events (they only report once the app has passed Reddit's review).
 - Post and comment delete triggers that forget stored data.
 
