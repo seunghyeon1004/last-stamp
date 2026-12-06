@@ -71,6 +71,39 @@ test('splash puts the puzzle first and fits the inline post', async ({ page }, i
   }
 });
 
+test('splash: masthead and every control stay inside the 512px post for the next 60 days', async ({ page }, info) => {
+  const widths = info.project.name === 'phone' ? [360, 390, 430] : [700, 1000];
+  const start = Date.parse(`${utcDateKey()}T00:00:00Z`);
+  let date = '';
+  await page.route('**/api/state', (route) =>
+    route.fulfill({
+      json: {
+        type: 'state',
+        date,
+        today: date,
+        username: 'player',
+        result: null,
+        player: { streak: 0, best: 0, solved: 0, pars: 0, lastDay: null, flair: null },
+        stats: { solvers: 0, atPar: 0, histogram: {} },
+      },
+    })
+  );
+  for (let i = 0; i < 60; i++) {
+    date = new Date(start + i * 86_400_000).toISOString().slice(0, 10);
+    if (puzzleFor(date).stamps.length < 4 && i % 7 !== 0) continue; // tall days are the risk
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 512 });
+      await page.goto('/splash.html');
+      await expect(page.locator('.issue')).toContainText(`No. ${puzzleFor(date).number}`);
+      for (const sel of ['.splash-mast', '.btn-big', '.link-btn', '.splash-meta']) {
+        const box = (await page.locator(sel).boundingBox())!;
+        expect(box.y, `${date} ${width} ${sel} top`).toBeGreaterThanOrEqual(0);
+        expect(box.y + box.height, `${date} ${width} ${sel} bottom`).toBeLessThanOrEqual(512);
+      }
+    }
+  }
+});
+
 test('re-tapping the selected stamp keeps it selected', async ({ page }) => {
   await page.goto('/game.html');
   const first = page.locator('.tray .stamp').first();

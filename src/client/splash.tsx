@@ -1,6 +1,6 @@
 import './styles.css';
 
-import { StrictMode, useEffect, useMemo, useState, type MouseEvent } from 'react';
+import { StrictMode, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { requestExpandedMode } from '@devvit/web/client';
 import { isDateKey, puzzleFor, utcDateKey } from '../shared/daily';
@@ -13,6 +13,15 @@ import { longDate, parLine } from './format';
 import { postDate } from './context';
 
 const COUNT = ['zero', 'one', 'two', 'three', 'four'];
+
+/** Scales `inner` down (never up) so it fits inside `outer`'s padding box. */
+function fitInto(outer: HTMLElement | null, inner: HTMLElement | null) {
+  if (!outer || !inner) return;
+  const cs = getComputedStyle(outer);
+  const availH = outer.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const s = Math.min(1, availH / inner.offsetHeight);
+  inner.style.transform = s < 0.999 ? `scale(${s.toFixed(3)})` : '';
+}
 
 /** Inline post: the puzzle itself is the headline. Target card = these stamps, in par presses. */
 export function Splash() {
@@ -29,6 +38,23 @@ export function Splash() {
   const done = server?.result ?? null;
   const n = puzzle.stamps.length;
 
+  // The inline post has a fixed height (512px on Reddit). On days with four tall stamps the
+  // natural layout can run taller than that, so scale the whole composition down to fit
+  // instead of clipping the masthead and the links.
+  const frame = useRef<HTMLElement>(null);
+  const fit = useRef<HTMLDivElement>(null);
+  // after every render (the server state can swap in a different card) ...
+  useLayoutEffect(() => fitInto(frame.current, fit.current));
+  // ... and whenever the post is resized or the fonts finish loading
+  useLayoutEffect(() => {
+    const apply = () => fitInto(frame.current, fit.current);
+    const ro = new ResizeObserver(apply);
+    if (frame.current) ro.observe(frame.current);
+    if (fit.current) ro.observe(fit.current);
+    void document.fonts?.ready.then(apply);
+    return () => ro.disconnect();
+  }, []);
+
   const open = (e: MouseEvent<HTMLButtonElement>) => {
     try {
       requestExpandedMode(e.nativeEvent, 'game');
@@ -44,7 +70,8 @@ export function Splash() {
   ].filter((x): x is string => Boolean(x));
 
   return (
-    <main className="splash">
+    <main className="splash" ref={frame}>
+      <div className="splash-fit" ref={fit}>
       <header className="splash-mast">
         <span className="wordmark wordmark-sm">Last Stamp</span>
         <span className="issue">
@@ -103,6 +130,7 @@ export function Splash() {
       <p className="splash-meta">
         {meta.length ? meta.map((m) => <span key={m}>{m}</span>) : <span>The last stamp wins: a later press covers what is under it.</span>}
       </p>
+      </div>
     </main>
   );
 }
